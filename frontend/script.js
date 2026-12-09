@@ -553,8 +553,6 @@ function renderSimulationResults({ numberSamples, numberOfTraces, traces }) {
     // Determine trace bounds categories based on QCADesigner specifications
     const traceRenderInfo = traces.map(trace => {
         const isClock = trace.label.toUpperCase().includes('CLOCK');
-        // Check if trace matches an output cell label
-        const isOutput = cells.some(c => c.type === 'OUTPUT' && c.label === trace.label);
 
         let minVal, maxVal, minStr, maxStr;
         if (isClock) {
@@ -562,11 +560,6 @@ function renderSimulationResults({ numberSamples, numberOfTraces, traces }) {
             maxVal = 9.80e-22;
             minStr = '3,80e-23';
             maxStr = '9,80e-22';
-        } else if (isOutput) {
-            minVal = -5.62e-01;
-            maxVal = 5.62e-01;
-            minStr = '-5,62e-01';
-            maxStr = '5,62e-01';
         } else {
             minVal = -1.00e+00;
             maxVal = 1.00e+00;
@@ -574,14 +567,36 @@ function renderSimulationResults({ numberSamples, numberOfTraces, traces }) {
             maxStr = '1,00e+00';
         }
 
-        return { trace, minVal, maxVal, minStr, maxStr };
+        return { trace, isClock, minVal, maxVal, minStr, maxStr };
     });
 
     const activeRows = [];
 
-    traceRenderInfo.forEach(({ trace, minVal, maxVal, minStr, maxStr }) => {
+    traceRenderInfo.forEach(({ trace, isClock, minVal, maxVal, minStr, maxStr }) => {
         const row = document.createElement('div');
         row.className = 'trace-row';
+
+        const canvasWrapper = document.createElement('div');
+        canvasWrapper.className = 'trace-canvas-wrapper';
+
+        // Keep button on the left of clock rows; add matching spacer on non-clock rows for alignment
+        if (isClock) {
+            const minimizeBtn = document.createElement('button');
+            minimizeBtn.className = 'minimize-btn';
+            minimizeBtn.textContent = '-';
+            minimizeBtn.title = 'Minimize/Maximize clock trace';
+            row.appendChild(minimizeBtn);
+
+            minimizeBtn.addEventListener('click', () => {
+                const isMinimized = canvasWrapper.style.display === 'none';
+                canvasWrapper.style.display = isMinimized ? 'block' : 'none';
+                minimizeBtn.textContent = isMinimized ? '-' : '+';
+            });
+        } else {
+            const spacer = document.createElement('div');
+            spacer.className = 'minimize-spacer';
+            row.appendChild(spacer);
+        }
 
         const labelDiv = document.createElement('div');
         labelDiv.className = 'trace-label';
@@ -603,9 +618,6 @@ function renderSimulationResults({ numberSamples, numberOfTraces, traces }) {
         labelDiv.appendChild(midSpan);
         labelDiv.appendChild(botSpan);
 
-        const canvasWrapper = document.createElement('div');
-        canvasWrapper.className = 'trace-canvas-wrapper';
-
         const canvas = document.createElement('canvas');
         canvasWrapper.appendChild(canvas);
 
@@ -613,7 +625,7 @@ function renderSimulationResults({ numberSamples, numberOfTraces, traces }) {
         row.appendChild(canvasWrapper);
         resultsContainer.appendChild(row);
 
-        activeRows.push({ canvas, data: trace.data, minVal, maxVal, topSpan, botSpan, maxStr, minStr });
+        activeRows.push({ canvas, data: trace.data, minVal, maxVal, topSpan, botSpan, maxStr, minStr, canvasWrapper });
     });
 
     // Draw all traces initially
@@ -621,12 +633,14 @@ function renderSimulationResults({ numberSamples, numberOfTraces, traces }) {
 
     // Synchronized Hover across all trace rows
     resultsContainer.addEventListener('mousemove', (e) => {
-        const firstWrapper = activeRows[0].canvas.parentElement;
+        const visibleRows = activeRows.filter(item => item.canvasWrapper.style.display !== 'none');
+        if (visibleRows.length === 0) return;
+
+        const firstWrapper = visibleRows[0].canvas.parentElement;
         const rect = firstWrapper.getBoundingClientRect();
         const mouseX = e.clientX - rect.left;
         
         if (mouseX < 0 || mouseX > firstWrapper.clientWidth) {
-            // Mouse outside active plot area
             activeRows.forEach(item => {
                 drawTraceCanvas(item.canvas, item.data, item.minVal, item.maxVal, null);
                 item.topSpan.textContent = `max: ${item.maxStr}`;
@@ -642,10 +656,8 @@ function renderSimulationResults({ numberSamples, numberOfTraces, traces }) {
             const sampleIndex = Math.round(ratio * (item.data.length - 1));
             const currentVal = item.data[sampleIndex];
             
-            // Draw canvas with hover red line
             drawTraceCanvas(item.canvas, item.data, item.minVal, item.maxVal, ratio);
 
-            // Update label: upper line shows exact value in red, lower line is empty
             item.topSpan.textContent = `current value: ${currentVal.toExponential(2).replace('e', 'e+')}`;
             item.topSpan.style.color = '#ef4444';
             item.botSpan.textContent = '';
@@ -706,7 +718,6 @@ function drawTraceCanvas(canvas, data, minVal, maxVal, hoverRatio) {
     }
     ctx.stroke();
 
-    // Draw vertical red line on hover
     if (hoverRatio !== null && hoverRatio !== undefined) {
         const hoverX = hoverRatio * width;
         ctx.strokeStyle = '#ef4444';

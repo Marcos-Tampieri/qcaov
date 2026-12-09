@@ -177,6 +177,33 @@ canvas {
     border: 1px solid var(--border-color);
 }
 
+.minimize-btn {
+    background-color: var(--btn-bg);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: bold;
+    flex-shrink: 0;
+    transition: background 0.2s;
+}
+
+.minimize-btn:hover {
+    background-color: var(--btn-hover);
+}
+
+.minimize-spacer {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+}
+
 .trace-label {
     width: 130px;
     display: flex;
